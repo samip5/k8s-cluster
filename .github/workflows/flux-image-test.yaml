@@ -41,7 +41,7 @@ jobs:
           matrix: true
 
       - name: Setup flate
-        uses: home-operations/flate/action@v0.8.0
+        uses: home-operations/flate/action@v0.8.1
         with:
           base: "origin/${{ github.event.repository.default_branch }}"
           cache: "true"
