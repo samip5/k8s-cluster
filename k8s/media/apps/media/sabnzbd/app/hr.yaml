@@ -71,6 +71,8 @@ spec:
             resources:
               requests:
                 cpu: 100m
+                # peak was ~6Gi but mostly reclaimable page cache; article cache is 1G
+                memory: 3Gi
               limits:
                 memory: 8Gi
             securityContext:

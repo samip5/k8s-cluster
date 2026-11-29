@@ -1,0 +1,12 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/scheduling.k8s.io/priorityclass_v1.json
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: forgejo-runner-low
+description: >-
+  Forgejo runners and CI job pods. Below the default priority (0) so media
+  services always win scheduling, preemption and node-pressure eviction.
+value: -1000
+preemptionPolicy: Never
+globalDefault: false

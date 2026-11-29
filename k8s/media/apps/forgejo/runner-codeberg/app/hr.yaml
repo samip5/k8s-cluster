@@ -56,6 +56,7 @@ spec:
               timeout: 3h
               shutdown_timeout: 3m
           podspec-default.yaml: |-
+            priorityClassName: forgejo-runner-low
             containers:
               - env:
                   - name: DEBIAN_FRONTEND
@@ -72,6 +73,7 @@ spec:
                     memory: 4Gi
             restartPolicy: Never
           podspec-dind.yaml: |-
+            priorityClassName: forgejo-runner-low
             initContainers:
               - name: dind
                 image: docker:29-dind
@@ -150,6 +152,7 @@ spec:
         pod:
           # must cover runner.shutdown_timeout plus the plugin's 60s cleanup budget
           terminationGracePeriodSeconds: 300
+          priorityClassName: forgejo-runner-low
           labels:
             app.kubernetes.io/component: forgejo-runner-codeberg
           securityContext:
