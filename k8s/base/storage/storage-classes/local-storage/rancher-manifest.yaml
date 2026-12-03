@@ -57,7 +57,7 @@ spec:
       serviceAccountName: local-path-provisioner-service-account
       containers:
         - name: local-path-provisioner
-          image: registry.skysolutions.fi/docker.io/rancher/local-path-provisioner:v0.0.37
+          image: registry.skysolutions.fi/docker.io/rancher/local-path-provisioner:v0.0.38
           imagePullPolicy: IfNotPresent
           command:
             - local-path-provisioner
