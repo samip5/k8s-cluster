@@ -45,7 +45,7 @@ spec:
             command: ["silo"]
             image:
               repository: ghcr.io/silo-server/silo-server
-              tag: latest@sha256:749014be1494e127eab2f4d76291cadc744257f53e9f1c4b674c002c23b0749a
+              tag: latest@sha256:3e7e12d537ed9d203ed18a5e3d71de9eb3419b467c63537ef17901aa9ddbe4fd
             env:
               TZ: Europe/Helsinki
               MODE: integrated
