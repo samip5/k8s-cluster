@@ -54,6 +54,11 @@ spec:
           value: nvidia
         - name: CONTAINERD_SET_AS_DEFAULT
           value: "true"
+        # k3s embeds containerd: a SIGHUP restart from the toolkit takes all of
+        # k3s down. k3s already registers the nvidia runtimes from
+        # /usr/local/nvidia/toolkit on startup, so no restart is needed.
+        - name: RUNTIME_RESTART_MODE
+          value: none
     devicePlugin:
       config:
         create: true
