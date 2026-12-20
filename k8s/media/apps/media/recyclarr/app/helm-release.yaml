@@ -44,12 +44,21 @@ spec:
               tag: 9.2.0
             probes:
               liveness:
-                enabled: false
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /livez
+                    port: 7983
+                  initialDelaySeconds: 10
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
               readiness:
                 enabled: false
             resources:
               limits:
-                memory: 200Mi
+                memory: 512Mi
               requests:
                 cpu: 10m
                 memory: 50Mi
