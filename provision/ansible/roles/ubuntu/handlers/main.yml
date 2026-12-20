@@ -1,4 +1,8 @@
 ---
+- name: Update initramfs
+  ansible.builtin.command: update-initramfs -u -k all
+  changed_when: true
+
 - name: Restart node
   ansible.builtin.reboot:
     msg: Restart node due to system changes

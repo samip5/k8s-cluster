@@ -1,0 +1,6 @@
+---
+# Host NVIDIA driver for the Quadro P400 (Pascal) on plex-server.
+# See roles/ubuntu/tasks/nvidia.yml for why the debian12 repo and 580 pin.
+nvidia_driver_enabled: true
+nvidia_driver_branch: "580"
+nvidia_cuda_repo_distro: debian12

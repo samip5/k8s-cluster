@@ -11,6 +11,11 @@
   tags:
     - kernel
 
+- import_tasks: nvidia.yml
+  when: nvidia_driver_enabled | default(false)
+  tags:
+    - nvidia
+
 - import_tasks: network.yml
   tags:
     - network

@@ -1,0 +1,54 @@
+---
+# Host-installed NVIDIA driver (gpu-operator runs with driver.enabled=false).
+#
+# Debian's own repos stop at 550, so the driver comes from NVIDIA's CUDA repo.
+# The Quadro P400 is Pascal: 580 is the last driver branch that supports it,
+# and NVIDIA's debian13 repo starts at 590, so the debian12 repo is used and
+# every driver package is pinned to the 580 branch.
+
+- name: Check for cuda-keyring
+  ansible.builtin.stat:
+    path: /usr/share/keyrings/cuda-archive-keyring.gpg
+  register: ubuntu_nvidia_cuda_keyring
+
+- name: Install cuda-keyring (adds the NVIDIA CUDA apt repo)
+  ansible.builtin.apt:
+    deb: "https://developer.download.nvidia.com/compute/cuda/repos/{{ nvidia_cuda_repo_distro }}/x86_64/cuda-keyring_1.1-1_all.deb"
+  when: not ubuntu_nvidia_cuda_keyring.stat.exists
+
+- name: Pin NVIDIA driver packages to one driver branch
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/nvidia-driver-{{ nvidia_driver_branch }}
+    mode: "0644"
+    content: |
+      # Managed by Ansible.
+      # Hold every NVIDIA driver package on the {{ nvidia_driver_branch }} branch.
+      # Note: apt ignores version pins on "Package: *", so a regex is required.
+      Package: /^(nvidia-|libnvidia-|libcuda|libnv|lib(egl|gl1|gles|glx)-nvidia|firmware-nvidia|xserver-xorg-video-nvidia|libxnvctrl)/
+      Pin: version {{ nvidia_driver_branch }}.*
+      Pin-Priority: 1001
+
+- name: Blacklist nouveau so the NVIDIA driver can bind the GPU
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/nvidia.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible. Run "update-initramfs -u" after editing this file.
+      blacklist nouveau
+      blacklist nova-core
+
+      options nvidia NVreg_TemporaryFilePath=/var/tmp
+      options nvidia NVreg_EnableS0ixPowerManagement=1
+      options nvidia NVreg_PreserveVideoMemoryAllocations=1
+  notify: Update initramfs
+
+- name: Install NVIDIA driver
+  ansible.builtin.apt:
+    name:
+      - linux-headers-amd64
+      - nvidia-driver
+      - nvidia-kernel-dkms # proprietary module; the open module has no Pascal support
+      - nvidia-driver-cuda # ships nvidia-smi
+    update_cache: true
+    install_recommends: false
+  notify: Restart node
