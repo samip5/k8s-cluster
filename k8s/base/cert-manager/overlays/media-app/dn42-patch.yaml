@@ -1,0 +1,17 @@
+---
+# Lets cert-manager get DN42 certificates without changing its public DNS servers.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cert-manager
+  namespace: cert-manager
+spec:
+  values:
+    hostAliases:
+      - ip: 172.20.129.13
+        hostnames:
+          - acme.burble.dn42
+    extraArgs:
+      - --enable-gateway-api
+      # ns1.krypt.dn42, used only for the HTTP-01 self check
+      - --acme-http01-solver-nameservers=172.22.149.195:53

@@ -86,6 +86,17 @@ spec:
           - backendRefs:
               - name: *app
                 port: *port
+      dn42:
+        hostnames:
+          - "jelly.skylab.dn42"
+        parentRefs:
+          - name: envoy-dn42
+            namespace: networking
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
 
     persistence:
       config:

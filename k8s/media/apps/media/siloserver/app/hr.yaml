@@ -150,6 +150,19 @@ spec:
                 port: *jfPort
             timeouts:
               backendRequest: 3600s
+      dn42:
+        hostnames:
+          - "silo.skylab.dn42"
+        parentRefs:
+          - name: envoy-dn42
+            namespace: networking
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
+            timeouts:
+              backendRequest: 3600s
 
     persistence:
       config:
