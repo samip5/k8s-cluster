@@ -22,7 +22,7 @@ spec:
   gatewayClassName: envoy
   infrastructure:
     annotations:
-      lbipam.cilium.io/ips: 192.168.12.20,2001:14ba:45a:211d::20
+      lbipam.cilium.io/ips: 192.168.12.20,2001:14ba:45a:211d::20,fd9d:7a72:44eb:c::20
   listeners:
     - name: https
       protocol: HTTPS
