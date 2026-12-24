@@ -9,5 +9,8 @@ configMapGenerator:
   - name: bazarr-scripts
     files:
       - post-process.sh=./scripts/post-process.sh
+generatorOptions:
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
 configurations:
   - ./patches/kustomizeconfig.yaml
