@@ -66,6 +66,8 @@ spec:
               - --ref=master
               - --period=86400s # 1 day
               - --root=/add-ons
+              # The volume belongs to root, and git-sync 4.8+ no longer trusts all directories
+              - --git-config=safe.directory:/add-ons
             resources:
               requests:
                 cpu: 10m
