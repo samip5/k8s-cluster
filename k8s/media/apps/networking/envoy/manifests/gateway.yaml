@@ -55,3 +55,38 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: envoy-dn42
+  namespace: networking
+  labels:
+    type: dn42
+spec:
+  gatewayClassName: envoy
+  infrastructure:
+    labels:
+      dn42: "true"
+    annotations:
+      lbipam.cilium.io/ips: 172.22.149.200,fd60:6b11:86d1:1d00::443
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      hostname: "*.skylab.dn42"
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "*.skylab.dn42"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: "skylab.dn42-tls"
+      allowedRoutes:
+        namespaces:
+          from: All

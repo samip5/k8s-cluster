@@ -1,0 +1,9 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# Not under overlays/media: that directory is applied by cert-manager-certificates.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../app
+patches:
+  - path: dn42-patch.yaml

@@ -1,0 +1,18 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: skylab.dn42
+  namespace: networking
+spec:
+  secretName: skylab.dn42-tls
+  issuerRef:
+    name: dn42-burble
+    kind: ClusterIssuer
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  dnsNames:
+    - "jelly.skylab.dn42"
+    - "silo.skylab.dn42"

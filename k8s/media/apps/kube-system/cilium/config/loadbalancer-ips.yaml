@@ -24,6 +24,18 @@ spec:
 apiVersion: cilium.io/v2alpha1
 kind: CiliumLoadBalancerIPPool
 metadata:
+  name: envoy-dn42-v4
+spec:
+  blocks:
+    - cidr: 172.22.149.200/32
+  serviceSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-name: envoy-dn42
+      gateway.envoyproxy.io/owning-gateway-namespace: networking
+---
+apiVersion: cilium.io/v2alpha1
+kind: CiliumLoadBalancerIPPool
+metadata:
   name: envoy-internal-ula
   namespace: kube-system
 spec:
