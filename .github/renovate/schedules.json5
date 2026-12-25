@@ -1,0 +1,12 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "packageRules": [
+    {
+      // Merged on Sunday, rolled out by the siloserver-updater CronJob on Tuesday
+      "description": "Update Silo weekly",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/silo-server/silo-server"],
+      "schedule": ["* * * * 0"]
+    }
+  ]
+}

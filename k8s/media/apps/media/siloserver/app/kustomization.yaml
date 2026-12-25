@@ -5,3 +5,4 @@ resources:
   - ./externalsecret.yaml
   - ./hr.yaml
   - ./pvc.yaml
+  - ./updater.yaml
