@@ -1,135 +1,126 @@
 ---
-# Kept apart from the siloserver secret so a missing key cannot break Silo itself
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
+# Silo's StatefulSet uses OnDelete, so a new version waits until this job
+# replaces the pod. It retries through the window and gives up until next week
+# if somebody is watching the whole time.
+# A release of its own, so it does not inherit Silo's media mounts and GPU
+# runtime, and a failed change here cannot block Silo's release.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2beta1.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
 metadata:
-  name: &name siloserver-updater
+  name: &app siloserver-updater
   namespace: media
 spec:
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: onepassword-connect
-  target:
-    name: *name
-    creationPolicy: Owner
-  data:
-    # Admin-owned Silo API key, scope admin:sessions:summary:read
-    - secretKey: SILO_API_KEY
-      remoteRef:
-        key: siloserver
-        property: SILO_UPDATER_API_KEY
----
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: siloserver-updater
-  namespace: media
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: siloserver-updater
-  namespace: media
-rules:
-  - apiGroups: ["apps"]
-    resources: ["statefulsets"]
-    resourceNames: ["siloserver"]
-    verbs: ["get"]
-  - apiGroups: [""]
-    resources: ["pods"]
-    resourceNames: ["siloserver-0"]
-    verbs: ["get", "list", "watch", "delete"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: siloserver-updater
-  namespace: media
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: siloserver-updater
-subjects:
-  - kind: ServiceAccount
-    name: siloserver-updater
-    namespace: media
----
-# The StatefulSet uses OnDelete, so a new version waits until this job replaces
-# the pod. It retries through the window and gives up until next week if
-# somebody is watching the whole time.
-apiVersion: batch/v1
-kind: CronJob
-metadata:
-  name: siloserver-updater
-  namespace: media
-spec:
-  schedule: "*/15 4-6 * * 2"
-  timeZone: Europe/Helsinki
-  concurrencyPolicy: Forbid
-  startingDeadlineSeconds: 300
-  successfulJobsHistoryLimit: 1
-  failedJobsHistoryLimit: 2
-  jobTemplate:
+  chart:
     spec:
-      backoffLimit: 0
-      activeDeadlineSeconds: 2700
-      ttlSecondsAfterFinished: 604800
-      template:
-        spec:
-          serviceAccountName: siloserver-updater
-          restartPolicy: Never
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 568
-            runAsGroup: 568
-            seccompProfile: { type: RuntimeDefault }
-          containers:
-            - name: updater
-              image: docker.io/alpine/k8s:1.38.0@sha256:458c9a0c7d1d2b41405b932f03a55d0564b303d29ef65b6e7fbfdd0c989b47a9
-              envFrom:
-                - secretRef:
-                    name: siloserver-updater
-              securityContext:
-                allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: true
-                capabilities: { drop: ["ALL"] }
-              resources:
-                requests:
-                  cpu: 10m
-                  memory: 64Mi
-                limits:
-                  memory: 256Mi
-              command: ["/bin/sh", "-c"]
-              args:
-                - |
-                  set -eu
-                  pod=siloserver-0
+      chart: app-template
+      version: 5.4.0
+      interval: 30m
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  interval: 30m
+  install:
+    remediation:
+      retries: 3
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        seccompProfile: { type: RuntimeDefault }
 
-                  # status.currentRevision never advances with OnDelete, so
-                  # compare the pod's own revision with the wanted one.
-                  wanted=$(kubectl get statefulset siloserver -o jsonpath='{.status.updateRevision}')
-                  running=$(kubectl get pod "$pod" -o jsonpath='{.metadata.labels.controller-revision-hash}')
-                  if [ "$wanted" = "$running" ]; then
-                    echo "Already up to date ($running)"
+    controllers:
+      updater:
+        type: cronjob
+        cronjob:
+          schedule: "*/15 4-6 * * 2"
+          timeZone: Europe/Helsinki
+          concurrencyPolicy: Forbid
+          startingDeadlineSeconds: 300
+          successfulJobsHistory: 1
+          failedJobsHistory: 2
+          backoffLimit: 0
+          activeDeadlineSeconds: 2700
+          ttlSecondsAfterFinished: 604800
+        serviceAccount:
+          identifier: updater
+        containers:
+          app:
+            image:
+              repository: docker.io/alpine/k8s
+              tag: 1.38.0@sha256:458c9a0c7d1d2b41405b932f03a55d0564b303d29ef65b6e7fbfdd0c989b47a9
+            envFrom:
+              - secretRef:
+                  name: *app
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                set -eu
+                pod=siloserver-0
+
+                # status.currentRevision never advances with OnDelete, so
+                # compare the pod's own revision with the wanted one.
+                wanted=$(kubectl get statefulset siloserver -o jsonpath='{.status.updateRevision}')
+                running=$(kubectl get pod "$pod" -o jsonpath='{.metadata.labels.controller-revision-hash}')
+                if [ "$wanted" = "$running" ]; then
+                  echo "Already up to date ($running)"
+                  exit 0
+                fi
+
+                # Paused sessions count as watching. Five clear checks a minute
+                # apart keep the gap between two episodes from looking idle.
+                # Any error stops here and leaves Silo alone.
+                for check in 1 2 3 4 5; do
+                  [ "$check" = 1 ] || sleep 60
+                  body=$(curl -fsS --max-time 10 \
+                    -H "Authorization: Bearer $SILO_API_KEY" \
+                    "http://siloserver.media.svc.cluster.local:8080/api/v2/admin/sessions/summary?limit=1")
+                  count=$(printf '%s' "$body" | jq -er '.count | numbers')
+                  if [ "$count" != 0 ]; then
+                    echo "$count active session(s), not updating now"
                     exit 0
                   fi
+                done
 
-                  # Paused sessions count as watching. Five clear checks a minute
-                  # apart keep the gap between two episodes from looking idle.
-                  # Any error stops here and leaves Silo alone.
-                  for check in 1 2 3 4 5; do
-                    [ "$check" = 1 ] || sleep 60
-                    body=$(curl -fsS --max-time 10 \
-                      -H "Authorization: Bearer $SILO_API_KEY" \
-                      "http://siloserver.media.svc.cluster.local:8080/api/v2/admin/sessions/summary?limit=1")
-                    count=$(printf '%s' "$body" | jq -er '.count | numbers')
-                    if [ "$count" != 0 ]; then
-                      echo "$count active session(s), not updating now"
-                      exit 0
-                    fi
-                  done
+                echo "Nobody is watching, updating $running to $wanted"
+                kubectl delete pod "$pod" --timeout=5m
+                kubectl wait pod "$pod" --for=create --timeout=2m
+                kubectl wait pod "$pod" --for=condition=Ready --timeout=26m
 
-                  echo "Nobody is watching, updating $running to $wanted"
-                  kubectl delete pod "$pod" --timeout=5m
-                  kubectl wait pod "$pod" --for=create --timeout=2m
-                  kubectl wait pod "$pod" --for=condition=Ready --timeout=26m
+    serviceAccount:
+      updater: {}
+
+    rbac:
+      roles:
+        updater:
+          type: Role
+          rules:
+            - apiGroups: ["apps"]
+              resources: ["statefulsets"]
+              resourceNames: ["siloserver"]
+              verbs: ["get"]
+            - apiGroups: [""]
+              resources: ["pods"]
+              resourceNames: ["siloserver-0"]
+              verbs: ["get", "list", "watch", "delete"]
+      bindings:
+        updater:
+          type: RoleBinding
+          roleRef:
+            identifier: updater
+          subjects:
+            - identifier: updater
