@@ -5,7 +5,7 @@
       "description": "Silo weekly, ahead of the siloserver-updater window on Tuesday",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/silo-server/silo-server"],
-      "schedule": ["* * * * 0"]
+      "schedule": ["* * * * 1"]
     }
   ]
 }
