@@ -1,9 +1,5 @@
 ---
-# Silo's StatefulSet uses OnDelete, so a new version waits until this job
-# replaces the pod. It retries through the window and gives up until next week
-# if somebody is watching the whole time.
-# A release of its own, so it does not inherit Silo's media mounts and GPU
-# runtime, and a failed change here cannot block Silo's release.
+# Separate from Silo's release to avoid its media mounts and GPU runtime
 # yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2beta1.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -72,8 +68,7 @@ spec:
                 set -eu
                 pod=siloserver-0
 
-                # status.currentRevision never advances with OnDelete, so
-                # compare the pod's own revision with the wanted one.
+                # status.currentRevision never advances with OnDelete
                 wanted=$(kubectl get statefulset siloserver -o jsonpath='{.status.updateRevision}')
                 running=$(kubectl get pod "$pod" -o jsonpath='{.metadata.labels.controller-revision-hash}')
                 if [ "$wanted" = "$running" ]; then
@@ -81,9 +76,7 @@ spec:
                   exit 0
                 fi
 
-                # Paused sessions count as watching. Five clear checks a minute
-                # apart keep the gap between two episodes from looking idle.
-                # Any error stops here and leaves Silo alone.
+                # Repeated so the gap between two episodes does not look idle
                 for check in 1 2 3 4 5; do
                   [ "$check" = 1 ] || sleep 60
                   body=$(curl -fsS --max-time 10 \

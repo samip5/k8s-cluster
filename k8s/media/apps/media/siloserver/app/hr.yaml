@@ -36,8 +36,7 @@ spec:
     controllers:
       siloserver:
         type: statefulset
-        # Changes are applied but only take effect once the pod is replaced;
-        # updater.yaml does that weekly, when nobody is watching.
+        # updater.yaml replaces the pod, so updates never interrupt a viewer
         strategy: OnDelete
         pod:
           # Silo drains in-flight playback on stop (SILO_SHUTDOWN_DELAY, default 5s)

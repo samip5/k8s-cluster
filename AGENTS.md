@@ -53,5 +53,6 @@ If something is out of date, the answer is usually a change in `.github/renovate
 
 - Read narrowly: `grep`, `sed -n` and `git diff --stat` over printing whole files.
 - Use quiet flags and show only the output that matters.
+- Comments give a reason the code can't show, in one line. They never describe the next lines.
 - Don't narrate. Answer the question asked, without preambles or a retelling of the steps.
 - Check an assumption before acting on it or stating it.
