@@ -85,7 +85,7 @@ spec:
             seccompProfile: { type: RuntimeDefault }
           containers:
             - name: updater
-              image: docker.io/alpine/k8s:1.36.8@sha256:b8b23ddaa464e75889d71fcd8581d19bcad4d0b84d42ee7532afe2806031c034
+              image: docker.io/alpine/k8s:1.38.0@sha256:458c9a0c7d1d2b41405b932f03a55d0564b303d29ef65b6e7fbfdd0c989b47a9
               envFrom:
                 - secretRef:
                     name: siloserver-updater
