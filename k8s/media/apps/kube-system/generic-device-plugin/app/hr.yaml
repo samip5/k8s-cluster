@@ -41,7 +41,7 @@ spec:
           generic-device-plugin:
             image:
               repository: ghcr.io/squat/generic-device-plugin
-              tag: latest@sha256:80bb979734d44e73c1a1905c93c9d84a41dcfd1713b71de16650c66188ae6d55
+              tag: latest@sha256:feafe7e8b210bbff07419e74c5df95f738aad6ce1d6ef73837e7573e9c7b10b4
             args:
               - --domain
               - kernel.org
