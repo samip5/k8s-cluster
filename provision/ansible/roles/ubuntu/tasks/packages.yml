@@ -27,7 +27,6 @@
       - psmisc
       - smartmontools
       - socat
-      - software-properties-common
       - unattended-upgrades
       - unzip
     install_recommends: false
@@ -38,6 +37,8 @@
       - nut-client
       - nut
     install_recommends: false
+  tags:
+    - nut
 
 - name: Install RasPi specific packages
   ansible.builtin.apt:

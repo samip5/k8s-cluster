@@ -1,10 +1,14 @@
 ---
-- name: Update max_user_watches
+- name: Raise inotify limits # the defaults run out and break the GPU device plugin
   ansible.posix.sysctl:
-    name: fs.inotify.max_user_watches
-    value: "65536"
+    name: "fs.inotify.{{ item }}"
+    value: "2099999999"
     state: present
     sysctl_file: /etc/sysctl.d/98-kubernetes-fs.conf
+  loop:
+    - max_user_watches
+    - max_user_instances
+    - max_queued_events
 
 - name: Disable swap at runtime
   ansible.builtin.command: swapoff -a
