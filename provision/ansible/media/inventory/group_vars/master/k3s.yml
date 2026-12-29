@@ -23,7 +23,7 @@ k3s_server:
     - local-storage
     - coredns
   disable-network-policy: true
-  disable-cloud-controller: true
+  # disable-cloud-controller: true # the live server runs it
   disable-kube-proxy: true
   # Network CIDR to use for pod IPs
   cluster-cidr: "10.40.0.0/16,fd94:9bde:1ebb::/48"
@@ -32,6 +32,8 @@ k3s_server:
   kubelet-arg:
     - "feature-gates=GracefulNodeShutdown=true"
     - "node-status-update-frequency=4s"
+    - "image-gc-high-threshold=70" # small system disk
+    - "image-gc-low-threshold=60"
   kube-controller-manager-arg:
     - "bind-address=0.0.0.0"
     # https://github.com/k3s-io/k3s/issues/1264

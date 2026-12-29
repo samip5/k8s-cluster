@@ -27,7 +27,7 @@ k3s_use_unsupported_config: true
 # ...this is set to my kube-vip address
 k3s_registration_address: 192.168.2.129
 
-node_ula_address: "{{ ansible_all_ipv6_addresses | select('match', '^fd[9a-fA-F]{1}') | select('match', '^fd[0-9a-fA-F]{2}(:[0-9a-fA-F]{0,4}){0,7}$') | reject('match', '^fddf:') | first}}"
+node_ula_address: "{{ ansible_all_ipv6_addresses | select('match', '^f[cd][0-9a-fA-F]{2}:') | reject('match', '^(fddf|fd94):') | first}}"
 
 #
 # /var/lib/rancher/k3s/server/manifests
