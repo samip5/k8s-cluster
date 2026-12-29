@@ -40,7 +40,7 @@ spec:
                   name: recyclarr
             image:
               repository: ghcr.io/recyclarr/recyclarr
-              tag: 9.2.0
+              tag: 9.3.0
             probes:
               liveness:
                 enabled: true
