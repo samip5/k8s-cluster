@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly backup to the NAS
+
+[Timer]
+OnCalendar=*-*-* 03:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

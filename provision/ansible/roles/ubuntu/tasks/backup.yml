@@ -1,0 +1,32 @@
+---
+# The "nas" rclone remote holds a password, so it is created by hand: rclone config, user {{ ansible_user }}.
+- name: Install backup tools
+  ansible.builtin.apt:
+    name:
+      - rclone
+      - rsync
+      - zstd
+    install_recommends: false
+
+- name: Install backup script
+  ansible.builtin.copy:
+    src: backup/nas-backup
+    dest: /usr/local/sbin/nas-backup
+    mode: "0755"
+
+- name: Install backup units
+  ansible.builtin.copy:
+    src: "backup/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop:
+    - nas-backup.service
+    - nas-backup.timer
+    - nas-backup-failed.service
+
+- name: Enable nightly backup
+  ansible.builtin.systemd:
+    name: nas-backup.timer
+    daemon_reload: true
+    enabled: true
+    state: started

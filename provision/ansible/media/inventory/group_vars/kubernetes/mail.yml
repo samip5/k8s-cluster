@@ -1,0 +1,3 @@
+---
+mail_smarthost: smtp.mx.cloudflare.net::465
+mail_from: plex-server@cf.skylab.fi # must be onboarded for Email Sending in Cloudflare

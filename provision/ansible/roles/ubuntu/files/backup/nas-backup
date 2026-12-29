@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Nightly backup of app volumes and k3s to the NAS. Each run is a complete, self-contained folder.
+
+Restore: stop k3s, unpack <volume>.tar.zst into the folder named in volumes.txt, unpack
+k3s.tar.zst into /var/lib/rancher/k3s/server, then run k3s with --cluster-reset and
+--cluster-reset-restore-path. Restore the volumes before starting k3s.
+"""
+import datetime, fcntl, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, time
+
+VOLUMES = "/var/mnt/csi-local-path/v"
+SERVER = "/var/lib/rancher/k3s/server"
+STAGE = "/var/backups/nas"
+REMOTE = "nas:pc-backups/plex-server/nightly"
+RCLONE = ["rclone", "--config", "/home/sky/.config/rclone/rclone.conf", "--retries", "3"]
+KEEP_DAILY, KEEP_WEEKLY = 7, 4
+# Artwork, caches and logs are re-created by the apps.
+SKIP = ["/MediaCover/", "/metadata/", "/logs/", "/log/", "/cache/", "/transcodes/", "/temp/", "/lost+found/"]
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, check=True, text=True, **kw)
+
+
+def out(cmd):
+    return run(cmd, stdout=subprocess.PIPE).stdout
+
+
+def names():
+    """PV name -> namespace/claim; empty when the API is down, which must not stop the backup."""
+    try:
+        pvs = json.loads(out(["timeout", "20", "k3s", "kubectl", "get", "pv", "-o", "json"]))["items"]
+        return {p["metadata"]["name"]: "{namespace}/{name}".format(**p["spec"]["claimRef"]) for p in pvs if p["spec"].get("claimRef")}
+    except (subprocess.CalledProcessError, ValueError):
+        print("warning: cluster API not reachable, volumes are listed without names")
+        return {}
+
+
+def copy_databases(src, dst):
+    """Replace the plain copies of SQLite files with consistent ones."""
+    count = 0
+    for d, _, files in os.walk(src):
+        for f in files:
+            p = os.path.join(d, f)
+            t = os.path.join(dst, os.path.relpath(p, src))
+            if os.path.islink(p) or not os.path.isfile(p) or not os.path.isfile(t):
+                continue
+            with open(p, "rb") as h:
+                if h.read(16) != b"SQLite format 3\0":
+                    continue
+            st = os.stat(p)
+            for s in ("", "-wal", "-shm"):
+                if os.path.exists(t + s):
+                    os.remove(t + s)
+            a = sqlite3.connect(f"file:{p.replace('%', '%25').replace('?', '%3f').replace('#', '%23')}?mode=ro", uri=True, timeout=60)
+            b = sqlite3.connect(t)
+            a.backup(b)
+            a.close()
+            b.execute("pragma journal_mode=delete")
+            check = b.execute("pragma quick_check").fetchone()[0]
+            b.close()
+            if check != "ok":
+                raise RuntimeError(f"{p}: {check[:200]}")
+            os.chown(t, st.st_uid, st.st_gid)
+            os.chmod(t, st.st_mode & 0o7777)
+            count += 1
+    return count
+
+
+def archive(target, base, *members):
+    tar = subprocess.Popen(["tar", "-C", base, "--numeric-owner", "--xattrs", "--acls", "-cf", "-", *members], stdout=subprocess.PIPE)
+    run(["zstd", "-q", "-T2", "-f", "-o", target], stdin=tar.stdout)
+    tar.stdout.close()
+    if tar.wait():
+        raise RuntimeError(f"tar failed for {base}")
+
+
+def expired(folders, today):
+    dates = sorted((d for d in folders if re.fullmatch(r"\d{4}-\d\d-\d\d", d) and d <= today), reverse=True)
+    sundays = [d for d in dates if datetime.date.fromisoformat(d).weekday() == 6]
+    return sorted(set(dates) - set(dates[:KEEP_DAILY]) - set(sundays[:KEEP_WEEKLY]))
+
+
+def main():
+    os.umask(0o077)
+    os.makedirs(STAGE, exist_ok=True)
+    lock = open(f"{STAGE}/.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if os.path.ismount("/") and shutil.disk_usage("/").free < 15 * 2**30:
+        raise RuntimeError("less than 15 GB free on the system disk")
+    today = datetime.date.today().isoformat()
+    upload = f"{STAGE}/upload"
+    shutil.rmtree(upload, ignore_errors=True)
+    os.makedirs(upload)
+    claims, listing = names(), []
+
+    volumes = sorted(v for v in os.listdir(VOLUMES) if os.path.isdir(f"{VOLUMES}/{v}"))
+    if not volumes:
+        raise RuntimeError("no volumes found")
+    for v in volumes:
+        claim = claims.get(v, "unknown/" + v)
+        copy = f"{STAGE}/copy/{v}"
+        os.makedirs(copy, exist_ok=True)
+        r = subprocess.run(["rsync", "-aAX", "--numeric-ids", "--delete", "--delete-excluded", *(f"--exclude={s}" for s in SKIP), f"{VOLUMES}/{v}/", f"{copy}/"])
+        if r.returncode not in (0, 24):  # 24: a file vanished while copying
+            raise RuntimeError(f"rsync failed for {claim}: {r.returncode}")
+        dbs = copy_databases(f"{VOLUMES}/{v}", copy)
+        name = claim.split("/")[1] + ".tar.zst"
+        archive(f"{upload}/{name}", copy, ".")
+        listing.append(f"{name} {VOLUMES}/{v} {claim}")
+        print(f"{claim}: {os.path.getsize(f'{upload}/{name}') / 1e6:.1f} MB, {dbs} databases")
+    for old in set(os.listdir(f"{STAGE}/copy")) - set(volumes):
+        shutil.rmtree(f"{STAGE}/copy/{old}")
+
+    snaps = [e for e in os.scandir(f"{SERVER}/db/snapshots") if e.is_file()]
+    newest = max(snaps, key=lambda e: e.stat().st_mtime)
+    age = (time.time() - newest.stat().st_mtime) / 3600
+    if age > 26:
+        raise RuntimeError(f"newest etcd snapshot is {age:.0f} hours old")
+    archive(f"{upload}/k3s.tar.zst", SERVER, "token", f"db/snapshots/{newest.name}")
+    archive(f"{upload}/etc.tar.zst", "/", "etc")
+    print(f"k3s: snapshot {newest.name}, {age:.0f} hours old")
+
+    with open(f"{upload}/volumes.txt", "w") as f:
+        f.write("\n".join(listing) + "\n")
+    with open(f"{upload}/SHA256SUMS", "w") as f:
+        for n in sorted(os.listdir(upload)):
+            if n != "SHA256SUMS":
+                with open(f"{upload}/{n}", "rb") as h:
+                    f.write(f"{hashlib.file_digest(h, 'sha256').hexdigest()}  {n}\n")
+
+    # COMPLETE is written last, after reading everything back, so a folder without it is not a backup.
+    run([*RCLONE, "sync", upload, f"{REMOTE}/{today}"])
+    run([*RCLONE, "check", "--download", upload, f"{REMOTE}/{today}"], stderr=subprocess.DEVNULL)
+    run([*RCLONE, "rcat", f"{REMOTE}/{today}/COMPLETE"], input=datetime.datetime.now().isoformat() + "\n")
+    print(f"uploaded and verified: {sum(e.stat().st_size for e in os.scandir(upload)) / 1e6:.0f} MB")
+
+    folders = [d.strip("/") for d in out([*RCLONE, "lsf", "--dirs-only", REMOTE]).split()]
+    for d in expired(folders, today):
+        run([*RCLONE, "purge", f"{REMOTE}/{d}"])
+        print("removed old backup", d)
+    shutil.rmtree(upload)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        sys.exit(f"BACKUP FAILED: {e}")

@@ -1,0 +1,12 @@
+[Unit]
+Description=Back up app volumes and k3s to the NAS
+Wants=network-online.target
+After=network-online.target
+OnFailure=nas-backup-failed.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nas-backup
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=2h

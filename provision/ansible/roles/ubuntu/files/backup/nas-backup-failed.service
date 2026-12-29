@@ -1,0 +1,6 @@
+[Unit]
+Description=Mail root about a failed NAS backup
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'journalctl -u nas-backup.service -n 40 --no-pager -o cat | mail -s "NAS backup FAILED on %H" root'

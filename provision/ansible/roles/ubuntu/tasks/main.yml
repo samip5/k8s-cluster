@@ -39,3 +39,13 @@
 - import_tasks: nut-config.yaml
   tags:
     - nut
+
+- import_tasks: mail.yml
+  when: mail_smarthost is defined
+  tags:
+    - mail
+
+- import_tasks: backup.yml
+  when: "'master' in group_names"
+  tags:
+    - backup

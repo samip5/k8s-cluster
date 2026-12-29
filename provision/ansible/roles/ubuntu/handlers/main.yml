@@ -13,3 +13,7 @@
     daemon_reload: true
     enabled: true
     state: restarted
+
+- name: Restart exim
+  ansible.builtin.shell: update-exim4.conf && systemctl restart exim4
+  changed_when: true

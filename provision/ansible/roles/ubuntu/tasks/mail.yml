@@ -1,0 +1,81 @@
+---
+- name: Load encrypted vars
+  community.sops.load_vars:
+    file: "{{ role_path }}/files/mail/secrets.sops.yaml"
+
+- name: Check that the Cloudflare token is set
+  ansible.builtin.assert:
+    that: smtp_token is defined and smtp_token | length > 20
+    fail_msg: Add smtp_token to roles/ubuntu/files/mail/secrets.sops.yaml with sops
+    quiet: true
+
+- name: Install mail for smartd and backup alerts
+  ansible.builtin.apt:
+    name:
+      - exim4-daemon-light
+      - bsd-mailx
+    install_recommends: false
+
+- name: Configure exim to relay through Cloudflare
+  ansible.builtin.copy:
+    dest: "/etc/exim4/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: update-exim4.conf.conf
+      content: |
+        dc_eximconfig_configtype='smarthost'
+        dc_other_hostnames='{{ inventory_hostname }}'
+        dc_local_interfaces='127.0.0.1 ; ::1'
+        dc_readhost=''
+        dc_relay_domains=''
+        dc_minimaldns='false'
+        dc_relay_nets=''
+        dc_smarthost='{{ mail_smarthost }}'
+        CFILEMODE='644'
+        dc_use_split_config='false'
+        dc_hide_mailname='false'
+        dc_mailname_in_oh='true'
+        dc_localdelivery='mail_spool'
+    - name: exim4.conf.localmacros
+      content: |
+        REMOTE_SMTP_HELO_DATA = {{ mail_from | split('@') | last }}
+        REMOTE_SMTP_SMARTHOST_PROTOCOL = smtps
+  notify: Restart exim
+
+- name: Store the Cloudflare login
+  ansible.builtin.copy:
+    dest: /etc/exim4/passwd.client
+    content: "*.mx.cloudflare.net:api_token:{{ smtp_token }}\n"
+    owner: root
+    group: Debian-exim
+    mode: "0640"
+  no_log: true
+
+- name: Set the local mail name
+  ansible.builtin.copy:
+    dest: /etc/mailname
+    content: "{{ inventory_hostname }}\n"
+    mode: "0644"
+  notify: Restart exim
+
+- name: Send mail from a real domain
+  ansible.builtin.copy:
+    dest: /etc/email-addresses
+    content: |
+      root: {{ mail_from }}
+      {{ ansible_user }}: {{ mail_from }}
+    mode: "0644"
+
+- name: Forward local mail to the admin
+  ansible.builtin.lineinfile:
+    path: /etc/aliases
+    regexp: "^{{ item }}:"
+    line: "{{ item }}: {{ alert_email }}"
+    create: true
+    mode: "0600"
+    owner: Debian-exim
+  loop:
+    - root
+    - "{{ ansible_user }}"
+  no_log: true
