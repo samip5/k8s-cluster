@@ -6,6 +6,11 @@
       "matchManagers": ["kubernetes"],
       "matchDatasources": ["kubernetes-api"],
       "enabled": false
+    },
+    {
+      "description": "Disable Ansible Galaxy, whose outages abort the whole run",
+      "matchDatasources": ["galaxy", "galaxy-collection"],
+      "enabled": false
     }
   ]
 }
