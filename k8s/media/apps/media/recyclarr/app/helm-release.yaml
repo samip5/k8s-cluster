@@ -27,11 +27,10 @@ spec:
       strategy: uninstall
       retries: 1
   values:
-    controller:
-      annotations:
-        reloader.stakater.com/auto: 'true'
     controllers:
       recyclarr:
+        annotations:
+          reloader.stakater.com/auto: 'true'
         containers:
           app:
             env:
