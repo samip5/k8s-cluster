@@ -43,7 +43,7 @@ spec:
         containers:
           app:
             env:
-              QBITTORRENT__BT_PORT: 57427
+              QBT_TORRENTING_PORT: 57427
               TZ: Europe/Helsinki
             image:
               repository: ghcr.io/home-operations/qbittorrent
@@ -82,8 +82,6 @@ spec:
                 value: off
               - name: LOG_LEVEL
                 value: debug
-              - name: DOT
-                value: off
               - name: FIREWALL_VPN_INPUT_PORTS
                 value: 1637,41909,57427
               - name: FIREWALL_INPUT_PORTS
