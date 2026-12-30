@@ -34,7 +34,7 @@ spec:
     controllers:
       qbit:
         pod:
-          # Cluster DNS is unreachable through the VPN, so trying search domains first times out
+          # Trying cluster search domains first makes gluetun's healthcheck time out
           dnsConfig:
             options:
               - name: ndots
@@ -91,6 +91,8 @@ spec:
                 value: 1637,41909,57427
               - name: FIREWALL_INPUT_PORTS
                 value: 8080
+              - name: FIREWALL_OUTBOUND_SUBNETS # Reach cluster pods, services and DNS outside the VPN
+                value: 10.40.0.0/16,10.41.0.0/16
               - name: WIREGUARD_MTU
                 value: 1320
             envFrom:
