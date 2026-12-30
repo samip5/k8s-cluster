@@ -8,7 +8,7 @@ spec:
   interval: 1m0s
   ref:
     branch: main
-  url: https://github.com/samip5/k8s-cluster
+  url: https://codefloe.com/kryptonian/k8s-cluster
   ignore: |
     # exclude all
     /*
