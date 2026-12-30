@@ -98,3 +98,9 @@ spec:
         sizeLimit: 5Gi
         globalMounts:
           - path: /meili_data
+      # Meilisearch buffers uploads here
+      tmp:
+        type: emptyDir
+        sizeLimit: 1Gi
+        globalMounts:
+          - path: /tmp
