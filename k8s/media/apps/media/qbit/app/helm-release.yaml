@@ -34,6 +34,11 @@ spec:
     controllers:
       qbit:
         pod:
+          # Cluster DNS is unreachable through the VPN, so trying search domains first times out
+          dnsConfig:
+            options:
+              - name: ndots
+                value: "1"
           securityContext:
             fsGroup: 568
             fsGroupChangePolicy: "OnRootMismatch"
