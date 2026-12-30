@@ -44,20 +44,35 @@ spec:
 
         containers:
           app:
-            command: ["silo"]
             image:
-              repository: ghcr.io/silo-server/silo-server
-              tag: 0.24.0@sha256:e71b812e97f5cea227841afe4398e812b8e3a330486ce44e4ce0efcd67fc82d8
+              repository: ghcr.io/home-operations/silo-server
+              tag: 0.24.0@sha256:090be81420a0de789a850516dc02b82a8158f859ec8ddfd4778f782ca81ff67a
             env:
               TZ: Europe/Helsinki
               MODE: integrated
               PORT: &port 8080
               JF_PORT: &jfPort 8096
-              ABS_PORT: &absPort 13378
               SILO_TRUSTED_PROXIES: "10.0.0.0/8,192.168.0.0/16,127.0.0.0/8,::1/128,fd94:9bde:1ebb::/64"
               HOME: /tmp
               SILO_PLUGIN_CACHE_DIR: /tmp/silo-plugins
               SILO_METRICS_LISTEN: :9091
+              # The SILO_ settings below are locked in the admin UI
+              SILO_PUBLIC_URL: https://silo.media.skylab.fi
+              SILO_JELLYFIN_ENABLED: "true"
+              SILO_JELLYFIN_PUBLIC_URL: https://silo-jf.media.skylab.fi
+              SILO_AUDIOBOOKSHELF_ENABLED: "false"
+              SILO_LAN_DISCOVERY: "false"
+              SILO_BACKUP_ENABLED: "false"
+              SILO_SEARCH_PROVIDER: meilisearch
+              SILO_MEILISEARCH_URL: http://siloserver-meilisearch.media.svc.cluster.local:7700
+              SILO_MEILISEARCH_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: siloserver-meilisearch
+                    key: MEILI_MASTER_KEY
+              SILO_HW_ACCEL: nvenc
+              SILO_TRANSCODE_DIR: /tmp/silo-transcode
+              SILO_DOWNLOAD_ARTIFACT_DIR: /tmp/silo-download-artifacts
               # Shared NAS Postgres; do not let Silo ALTER SYSTEM it
               POSTGRES_TUNE: "off"
               NVIDIA_VISIBLE_DEVICES: all
@@ -114,8 +129,6 @@ spec:
             port: *port
           jellyfin:
             port: *jfPort
-          abs:
-            port: *absPort
           metrics:
             port: 9091
 
@@ -172,7 +185,7 @@ spec:
         advancedMounts:
           siloserver:
             app:
-              - path: /var/lib/silo
+              - path: /config
       tmp:
         type: emptyDir
         globalMounts:

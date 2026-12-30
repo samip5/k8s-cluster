@@ -1,0 +1,100 @@
+---
+# Separate so a missing key cannot break the siloserver secret
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: &name siloserver-meilisearch
+  namespace: media
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: *name
+    creationPolicy: Owner
+  data:
+    - secretKey: MEILI_MASTER_KEY
+      remoteRef:
+        key: siloserver
+        property: MEILI_MASTER_KEY
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2beta1.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app siloserver-meilisearch
+  namespace: media
+spec:
+  chart:
+    spec:
+      chart: app-template
+      version: 5.4.0
+      interval: 30m
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  interval: 30m
+  install:
+    remediation:
+      retries: 3
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        seccompProfile: { type: RuntimeDefault }
+
+    controllers:
+      meilisearch:
+        containers:
+          app:
+            image:
+              repository: docker.io/getmeili/meilisearch
+              tag: v1.54.0@sha256:0bf32debcbfa8ba4e418679025f4935884972171513c92f0584689ff994a61df
+            env:
+              MEILI_ENV: production
+              MEILI_NO_ANALYTICS: "true"
+              MEILI_MAX_INDEXING_MEMORY: 512MiB
+              MEILI_MAX_INDEXING_THREADS: "2"
+            envFrom:
+              - secretRef:
+                  name: *app
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: &port 7700
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+
+    service:
+      meilisearch:
+        controller: meilisearch
+        ports:
+          http:
+            port: *port
+
+    persistence:
+      # Silo rebuilds the index from Postgres; keeping it would block version updates
+      data:
+        type: emptyDir
+        sizeLimit: 5Gi
+        globalMounts:
+          - path: /meili_data

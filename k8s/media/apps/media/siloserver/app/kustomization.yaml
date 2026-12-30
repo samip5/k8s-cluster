@@ -4,5 +4,6 @@ kind: Kustomization
 resources:
   - ./externalsecret.yaml
   - ./hr.yaml
+  - ./meilisearch.yaml
   - ./pvc.yaml
   - ./updater.yaml
