@@ -18,12 +18,12 @@ tasks:
       - mv {{.BOOTSTRAP_DIR}} {{.PRIVATE_DIR}}/bootstrap-{{now | date "150405"}}
       - mv {{.MAKEJINJA_CONFIG_FILE}} {{.PRIVATE_DIR}}/makejinja-{{now | date "150405"}}.toml
       # Update renovate.json5
-      - sed -i {{if eq OS "darwin"}}''{{end}} 's/(..\.j2)\?//g' {{.ROOT_DIR}}/.github/renovate.json5
+      - sed -i {{if eq OS "darwin"}}''{{end}} 's/(..\.j2)\?//g' {{.ROOT_DIR}}/.forgejo/renovate.json5
     preconditions:
       - msg: Missing bootstrap directory
         sh: test -d {{.BOOTSTRAP_DIR}}
       - msg: Missing Renovate config file
-        sh: test -f {{.ROOT_DIR}}/.github/renovate.json5
+        sh: test -f {{.ROOT_DIR}}/.forgejo/renovate.json5
 
   reset:
     desc: Reset templated configuration files

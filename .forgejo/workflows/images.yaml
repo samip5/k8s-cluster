@@ -1,0 +1,55 @@
+---
+name: "Images"
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths: ["k8s/**"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number }}
+  cancel-in-progress: true
+
+env:
+  CRANE_VERSION: 0.22.1 # renovate: depName=google/go-containerregistry
+  TRIVY_VERSION: 0.77.0 # renovate: depName=aquasecurity/trivy
+
+jobs:
+  images:
+    name: Test and Scan Images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      # The checkout is the PR head, not a merge, so main's newer commits must not show up as changes
+      - name: Find merge base
+        id: base
+        run: echo "sha=$(git merge-base origin/main HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup flate
+        uses: https://github.com/home-operations/flate/action@v0.8.3
+        with:
+          base: ${{ steps.base.outputs.sha }}
+          cache: "true"
+
+      - name: Setup crane and trivy
+        run: |
+          bin=$(mktemp -d); cd "$(mktemp -d)"
+          get() { # repo, tag, archive, checksum file, binary
+            url="https://github.com/$1/releases/download/$2"
+            curl -fsSLO --retry 3 "${url}/$3"
+            curl -fsSL --retry 3 "${url}/$4" | grep " $3\$" | sha256sum -c -
+            tar xzf "$3" -C "${bin}" "$5"
+          }
+          get google/go-containerregistry "v${CRANE_VERSION}" go-containerregistry_Linux_x86_64.tar.gz checksums.txt crane
+          get aquasecurity/trivy "v${TRIVY_VERSION}" "trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" "trivy_${TRIVY_VERSION}_checksums.txt" trivy
+          echo "${bin}" >> "$GITHUB_PATH"
+
+      - name: Test and scan
+        env:
+          FORGEJO_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: .forgejo/scripts/images.sh

@@ -39,7 +39,7 @@ commit and the workload is healthy. Media apps have viewers, so think before res
 
 Renovate bumps image tags and digests, charts and workflow actions, and merges many of them
 without a pull request. Don't hand-bump a version because it looks stale, and don't "fix" a pin.
-If something is out of date, the answer is usually a change in `.github/renovate/`.
+If something is out of date, the answer is usually a change in `.forgejo/renovate/`.
 
 - Pin images as `tag@sha256:digest`.
 - Silo updates at most weekly, and only when nobody is watching. Don't work around that.

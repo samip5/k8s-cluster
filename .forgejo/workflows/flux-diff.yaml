@@ -1,0 +1,38 @@
+---
+name: "Flux Diff"
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths: ["k8s/**"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  flux-diff:
+    name: Flux Diff
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      # The checkout is the PR head, not a merge, so main's newer commits must not show up as changes
+      - name: Find merge base
+        id: base
+        run: echo "sha=$(git merge-base origin/main HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup flate
+        uses: https://github.com/home-operations/flate/action@v0.8.3
+        with:
+          base: ${{ steps.base.outputs.sha }}
+          cache: "true"
+
+      - name: Diff and test
+        env:
+          FORGEJO_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: .forgejo/scripts/flux-diff.sh

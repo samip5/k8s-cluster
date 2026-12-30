@@ -1,0 +1,44 @@
+---
+name: "Labels"
+
+# pull_request_target can write labels; safe because the PR's code is never checked out
+on:
+  pull_request_target:
+    branches: ["main"]
+
+jobs:
+  labels:
+    name: Area and Size
+    runs-on: ubuntu-latest
+    steps:
+      - name: Label
+        env:
+          FORGEJO_TOKEN: ${{ github.token }}
+          PR: ${{ github.api_url }}/repos/${{ github.repository }}
+          NUMBER: ${{ github.event.number }}
+        run: |
+          api() { curl -fsS --retry 3 -H "Authorization: token ${FORGEJO_TOKEN}" -H "Content-Type: application/json" "$@"; }
+
+          files=""; page=1
+          while batch=$(api "${PR}/pulls/${NUMBER}/files?limit=50&page=${page}" | jq -r '.[].filename') && [[ -n "${batch}" ]]; do
+            files+="${batch}"$'\n'; page=$((page + 1))
+          done
+          has() { grep -qE "$1" <<< "${files}"; }
+
+          labels=()
+          if has '^\.(forgejo|github)/'; then labels+=(area/ci); fi
+          if has '^k8s/'; then labels+=(area/kubernetes); fi
+          if has '^k8s/nebula/'; then labels+=(cluster/nebula); fi
+          if has '^k8s/media/'; then labels+=(cluster/media); fi
+
+          lines=$(api "${PR}/pulls/${NUMBER}" | jq '.additions + .deletions')
+          size=XS
+          for step in 20:S 50:M 200:L 800:XL 2000:XXL; do
+            if (( lines >= ${step%%:*} )); then size=${step##*:}; fi
+          done
+          labels+=("size/${size}")
+
+          api "${PR}/issues/${NUMBER}/labels" | jq -r --arg keep "size/${size}" '.[] | select((.name | startswith("size/")) and .name != $keep) | .id' \
+            | while read -r id; do api -X DELETE "${PR}/issues/${NUMBER}/labels/${id}"; done
+          jq -nc '{labels: $ARGS.positional}' --args "${labels[@]}" | api -X POST "${PR}/issues/${NUMBER}/labels" -d @- > /dev/null
+          echo "${labels[*]}"
