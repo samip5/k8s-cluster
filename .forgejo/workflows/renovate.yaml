@@ -1,0 +1,68 @@
+---
+name: "Renovate"
+
+# Required setup:
+#   terminator-bot     write access to this repository
+#   Authorized Integration of terminator-bot on CodeFloe, whose audience goes in AUDIENCE below
+#   GH_COM_TOKEN       optional read-only github.com token, for changelogs and rate limits
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run only logs what would change"
+        type: choice
+        default: dry-run
+        options: [dry-run, update]
+      log_level:
+        description: "Log level"
+        type: choice
+        default: info
+        options: [info, debug]
+
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+jobs:
+  renovate:
+    name: Renovate
+    runs-on: ubuntu-latest
+    enable-openid-connect: true
+    # The ID token is valid for an hour and Renovate can't renew it
+    timeout-minutes: 55
+    container:
+      image: ghcr.io/renovatebot/renovate:45.61.0@sha256:0f16f4775c300d3edb661f6c93842921ff0a19bf1400bef28aad93bc4b7957aa
+    steps:
+      # Only the cache directory: the clones next to it have the token in their remote URL
+      - name: Cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/renovate/cache
+          key: renovate-${{ github.run_id }}
+          restore-keys: renovate-
+
+      - name: Run Renovate
+        env:
+          RENOVATE_PLATFORM: forgejo
+          RENOVATE_ENDPOINT: https://codefloe.com
+          AUDIENCE: "u:10575:886f4c1e-c9f3-4038-af9e-2435497923f8"
+          RENOVATE_GITHUB_COM_TOKEN: ${{ secrets.GH_COM_TOKEN }}
+          RENOVATE_GIT_AUTHOR: "terminator-bot <terminator-bot@noreply.codefloe.com>"
+          RENOVATE_REPOSITORIES: kryptonian/k8s-cluster
+          RENOVATE_ONBOARDING: "false"
+          RENOVATE_BASE_DIR: /tmp/renovate
+          RENOVATE_REPOSITORY_CACHE: enabled
+          RENOVATE_DRY_RUN: ${{ inputs.mode == 'dry-run' && 'full' || 'null' }}
+          LOG_LEVEL: ${{ inputs.log_level || 'info' }}
+        run: |
+          RENOVATE_TOKEN=$(curl -fsS --retry 3 -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUDIENCE}" | node -p 'JSON.parse(require("fs").readFileSync(0)).value')
+          echo "::add-mask::${RENOVATE_TOKEN}"
+          export RENOVATE_TOKEN
+
+          # A dry run never pushes, so check here that the token may
+          curl -fsS -o /dev/null -u "token:${RENOVATE_TOKEN}" \
+            "${RENOVATE_ENDPOINT}/${RENOVATE_REPOSITORIES}.git/info/refs?service=git-receive-pack"
+
+          renovate
