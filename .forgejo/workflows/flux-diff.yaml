@@ -26,7 +26,7 @@ jobs:
         run: echo "sha=$(git merge-base origin/main HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Setup flate
-        uses: https://github.com/home-operations/flate/action@v0.8.3
+        uses: https://github.com/home-operations/flate/action@v0.8.4
         with:
           base: ${{ steps.base.outputs.sha }}
           cache: "true"
