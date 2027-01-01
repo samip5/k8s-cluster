@@ -50,6 +50,8 @@ jobs:
           RENOVATE_GITHUB_COM_TOKEN: ${{ secrets.GH_COM_TOKEN }}
           RENOVATE_GIT_AUTHOR: "terminator-bot <terminator-bot@noreply.codefloe.com>"
           RENOVATE_REPOSITORIES: kryptonian/k8s-cluster
+          # Renovate looks in .github and .gitlab by default, but not .forgejo
+          RENOVATE_CONFIG_FILE_NAMES: .forgejo/renovate.json5,.forgejo/renovate.json
           RENOVATE_ONBOARDING: "false"
           RENOVATE_BASE_DIR: /tmp/renovate
           RENOVATE_REPOSITORY_CACHE: enabled
