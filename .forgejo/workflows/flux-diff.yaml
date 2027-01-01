@@ -31,6 +31,9 @@ jobs:
           base: ${{ steps.base.outputs.sha }}
           cache: "true"
 
+      - name: Install jq
+        run: apt-get update -qq && apt-get install -qqy --no-install-recommends jq
+
       - name: Diff and test
         env:
           FORGEJO_TOKEN: ${{ github.token }}

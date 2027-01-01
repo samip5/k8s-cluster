@@ -37,6 +37,11 @@ jobs:
 
       - name: Setup crane and trivy
         run: |
+          # Jobs land on both amd64 and arm64 runners
+          case $(uname -m) in
+            x86_64) crane_arch=x86_64 trivy_arch=64bit ;;
+            aarch64) crane_arch=arm64 trivy_arch=ARM64 ;;
+          esac
           bin=$(mktemp -d); cd "$(mktemp -d)"
           get() { # repo, tag, archive, checksum file, binary
             url="https://github.com/$1/releases/download/$2"
@@ -44,9 +49,12 @@ jobs:
             curl -fsSL --retry 3 "${url}/$4" | grep " $3\$" | sha256sum -c -
             tar xzf "$3" -C "${bin}" "$5"
           }
-          get google/go-containerregistry "v${CRANE_VERSION}" go-containerregistry_Linux_x86_64.tar.gz checksums.txt crane
-          get aquasecurity/trivy "v${TRIVY_VERSION}" "trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" "trivy_${TRIVY_VERSION}_checksums.txt" trivy
+          get google/go-containerregistry "v${CRANE_VERSION}" "go-containerregistry_Linux_${crane_arch}.tar.gz" checksums.txt crane
+          get aquasecurity/trivy "v${TRIVY_VERSION}" "trivy_${TRIVY_VERSION}_Linux-${trivy_arch}.tar.gz" "trivy_${TRIVY_VERSION}_checksums.txt" trivy
           echo "${bin}" >> "$GITHUB_PATH"
+
+      - name: Install jq
+        run: apt-get update -qq && apt-get install -qqy --no-install-recommends jq
 
       - name: Test and scan
         env:

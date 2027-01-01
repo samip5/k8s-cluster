@@ -11,6 +11,9 @@ jobs:
     name: Area and Size
     runs-on: ubuntu-latest
     steps:
+      - name: Install jq
+        run: apt-get update -qq && apt-get install -qqy --no-install-recommends jq
+
       - name: Label
         env:
           FORGEJO_TOKEN: ${{ github.token }}
@@ -20,7 +23,7 @@ jobs:
           api() { curl -fsS --retry 3 -H "Authorization: token ${FORGEJO_TOKEN}" -H "Content-Type: application/json" "$@"; }
 
           files=""; page=1
-          while batch=$(api "${PR}/pulls/${NUMBER}/files?limit=50&page=${page}" | jq -r '.[].filename') && [[ -n "${batch}" ]]; do
+          while batch=$(api "${PR}/pulls/${NUMBER}/files?limit=50&page=${page}" | jq -r '.[]?.filename') && [[ -n "${batch}" ]]; do
             files+="${batch}"$'\n'; page=$((page + 1))
           done
           has() { grep -qE "$1" <<< "${files}"; }
