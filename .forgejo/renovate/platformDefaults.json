@@ -1,6 +1,5 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  // CodeFloe's shared bot automerges every non-major by default, and main deploys to a live cluster.
   "automerge": false,
   "schedule": ["at any time"],
   "automergeSchedule": ["at any time"],
@@ -8,7 +7,7 @@
   "lockFileMaintenance": { "enabled": false },
   "packageRules": [
     {
-      "description": "Undo the platform's automerge rules; must stay first so autoMerge.json5 can opt back in",
+      "description": "CodeFloe's shared bot automerges every non-major by default and main deploys to a live cluster, so undo that here; must stay first so autoMerge.json can opt back in",
       "matchPackageNames": ["*"],
       "automerge": false,
       "minimumReleaseAge": null

@@ -8,7 +8,7 @@
       "matchPackagePatterns": ["qbittorrent"]
     },
     {
-     "description": "Pin csi-provisioner",
+      "description": "Pin csi-provisioner",
       "matchDatasources": ["docker"],
       "allowedVersions": "<=3.6.1",
       "matchPackagePatterns": ["csi-provisioner"]

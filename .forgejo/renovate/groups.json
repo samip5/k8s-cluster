@@ -33,23 +33,25 @@
       "groupName": "Rook-Ceph",
       "matchPackagePatterns": ["rook.ceph"],
       "matchDatasources": ["docker", "helm"],
-      "group": { "commitMessageTopic": "{{{groupName}}} group" },
+      "group": {
+        "commitMessageTopic": "{{{groupName}}} group"
+      },
       "separateMinorPatch": true
     },
     {
-    "description": "Immich images",
-    "groupName": "Immich",
-    "matchPackagePatterns": ["immich"],
-    "matchDatasources": ["docker"],
-    "group": {
-      "commitMessageTopic": "{{{groupName}}} group"
-    },
-    "separateMinorPatch": true
+      "description": "Immich images",
+      "groupName": "Immich",
+      "matchPackagePatterns": ["immich"],
+      "matchDatasources": ["docker"],
+      "group": {
+        "commitMessageTopic": "{{{groupName}}} group"
+      },
+      "separateMinorPatch": true
     },
     {
       "description": "Firefly-iii images",
       "groupName": "Firefly-iii",
-      "matchPackagePatterns": ["fireflyiii/core","fireflyiii/data-importer"],
+      "matchPackagePatterns": ["fireflyiii/core", "fireflyiii/data-importer"],
       "matchDatasources": ["docker"],
       "group": {
         "commitMessageTopic": "{{{groupName}}} group"
@@ -59,7 +61,7 @@
     {
       "description": "intel-device-plugin images",
       "groupName": "intel-device-plugins",
-      "matchPackagePatterns": ["intel-device-plugins-operator","intel-device-plugins-gpu"],
+      "matchPackagePatterns": ["intel-device-plugins-operator", "intel-device-plugins-gpu"],
       "matchDatasources": ["helm"],
       "group": {
         "commitMessageTopic": "{{{groupName}}} group"

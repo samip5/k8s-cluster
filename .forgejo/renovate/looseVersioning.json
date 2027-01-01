@@ -6,5 +6,6 @@
       "matchDatasources": ["docker"],
       "versioning": "loose",
       "matchPackagePatterns": ["changedetection", "plex", "qbittorrent"]
-    }]
+    }
+  ]
 }
