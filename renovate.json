@@ -16,12 +16,18 @@
   ],
   "ignorePaths": [".archive/**","**/archive/**", "k8s/**/config/**", "k8s/nebula/**"],
   "flux": {
-    "fileMatch": ["k8s/.+\\.ya?ml$"]
+    "managerFilePatterns": [
+      "/k8s/.+\\.ya?ml$/"
+    ]
   },
   "helm-values": {
-    "fileMatch": ["k8s/.+\\.ya?ml$"]
+    "managerFilePatterns": [
+      "/k8s/.+\\.ya?ml$/"
+    ]
   },
   "kubernetes": {
-    "fileMatch": ["k8s/.+\\.ya?ml$"]
+    "managerFilePatterns": [
+      "/k8s/.+\\.ya?ml$/"
+    ]
   }
 }
